@@ -80,13 +80,14 @@ DataAir dataTerakhir() {
     return riwayat[idx];
 }
 
-void ukurTandon() {
+void ukurTandon(bool pakaiLightSleep) {
     int64_t awalSiklus = esp_timer_get_time();
     int64_t totalLight = 0;
 
     pinMode(TRIG_PIN, OUTPUT);
     pinMode(ECHO_PIN, INPUT);
     digitalWrite(TRIG_PIN, LOW);
+    delay(50);
 
     float totalJarak = 0.0f;
     uint8_t valid = 0;
@@ -104,11 +105,16 @@ void ukurTandon() {
         }
 
         if (i < SAMPLE_COUNT - 1) {
-            Serial.flush();
-            int64_t tTidur = esp_timer_get_time();
-            esp_sleep_enable_timer_wakeup(LIGHT_SLEEP_US);
-            esp_light_sleep_start();
-            totalLight += esp_timer_get_time() - tTidur;
+            if (pakaiLightSleep) {
+                Serial.flush();
+                int64_t tTidur = esp_timer_get_time();
+                esp_sleep_enable_timer_wakeup(LIGHT_SLEEP_US);
+                esp_light_sleep_start();
+                totalLight += esp_timer_get_time() - tTidur;
+            } else {
+                delay(60);
+                totalLight += LIGHT_SLEEP_US;
+            }
         }
     }
 
@@ -219,6 +225,8 @@ void handleData() {
 }
 
 void handleStart() {
+    bootCount++;
+    ukurTandon(false);
     autoCycle = true;
     apStartMs = millis();
     server.send(200, "application/json", buatJson());
@@ -256,7 +264,7 @@ void setup() {
 
     Serial.printf("Siklus %lu (%s)\n", (unsigned long)bootCount, teksBangun());
 
-    ukurTandon();
+    ukurTandon(true);
     nyalakanWifi();
 }
 
